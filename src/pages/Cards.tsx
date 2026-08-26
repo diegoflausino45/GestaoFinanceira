@@ -32,14 +32,15 @@ import { categoryIcon } from '../lib/icons'
 import { cn } from '../lib/cn'
 import type { Account, Transaction } from '../types/database'
 
-const STATUS: Record<
-  StatementSummary['status'],
-  { label: string; tone: 'neutral' | 'good' | 'warn' | 'crit' }
-> = {
-  open: { label: 'Aberta', tone: 'neutral' },
-  due: { label: 'Fechada', tone: 'warn' },
-  overdue: { label: 'Vencida', tone: 'crit' },
-  settled: { label: 'Sem saldo', tone: 'good' },
+/**
+ * "Vencida" exige as duas coisas: o vencimento passou E o cartão ainda deve.
+ * Só a data não basta — quem pagou em dia veria um alerta falso, porque o
+ * modelo não amarra cada pagamento a uma fatura específica.
+ */
+function statementBadge(statement: StatementSummary, debt: number, today: string) {
+  if (statement.status === 'open') return { label: 'Aberta', tone: 'neutral' as const }
+  if (today > statement.cycle.dueOn && debt > 0) return { label: 'Vencida', tone: 'crit' as const }
+  return { label: 'Fechada', tone: 'warn' as const }
 }
 
 export function Cards() {
@@ -117,6 +118,8 @@ export function Cards() {
       cycle && selected ? summarizeStatement(cycle, rowsByCard.get(selected.id) ?? [], today) : null,
     [cycle, selected, rowsByCard, today]
   )
+
+  const selectedDebt = selected ? cardUsage(selected, rowsByCard.get(selected.id) ?? []).debt : 0
 
   function openCard(card: Account) {
     setSelectedId(card.id)
@@ -264,6 +267,7 @@ export function Cards() {
                 statement && (
                   <StatementPanel
                     statement={statement}
+                    badge={statementBadge(statement, selectedDebt, today)}
                     onDeleteSeries={setPendingSeries}
                     color={selected.color}
                   />
@@ -289,7 +293,7 @@ export function Cards() {
         <CardPaymentForm
           card={selected}
           cycle={cycle}
-          suggested={Math.max(statement?.total ?? 0, 0)}
+          suggested={statement?.total ?? 0}
           sources={sources}
           onClose={() => setPayOpen(false)}
           onSaved={reload}
@@ -386,15 +390,16 @@ function CardTile({
 
 function StatementPanel({
   statement,
+  badge,
   onDeleteSeries,
   color,
 }: {
   statement: StatementSummary
+  badge: { label: string; tone: 'neutral' | 'warn' | 'crit' }
   onDeleteSeries: (row: Transaction) => void
   color: string
 }) {
   const { categoryById } = useData()
-  const status = STATUS[statement.status]
 
   return (
     <>
@@ -404,11 +409,20 @@ function StatementPanel({
             {formatCurrency(statement.total)}
           </p>
           <p className="mt-0.5 text-xs text-ink-3">
-            {statement.entries.length}{' '}
-            {statement.entries.length === 1 ? 'lançamento' : 'lançamentos'} nesta fatura
+            Compras de {statement.entries.length}{' '}
+            {statement.entries.length === 1 ? 'lançamento' : 'lançamentos'}
+            {statement.credits > 0 && (
+              <>
+                {' · '}
+                <span className="tabular text-income-ink">
+                  {formatCurrency(statement.credits)}
+                </span>{' '}
+                em pagamentos no período
+              </>
+            )}
           </p>
         </div>
-        <Badge tone={status.tone}>{status.label}</Badge>
+        <Badge tone={badge.tone}>{badge.label}</Badge>
       </div>
 
       {statement.entries.length === 0 ? (

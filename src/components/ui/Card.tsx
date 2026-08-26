@@ -27,8 +27,10 @@ interface CardHeaderProps {
 
 export function CardHeader({ title, description, action }: CardHeaderProps) {
   return (
-    <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-      <div>
+    // flex-wrap para que um grupo de botões largo desça em vez de espremer o
+    // título em três linhas na largura de um celular.
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+      <div className="min-w-0">
         <h2 className="text-sm font-semibold text-ink">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-ink-3">{description}</p>}
       </div>

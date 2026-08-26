@@ -379,7 +379,8 @@ function LoanCard({
         {formatCurrency(summary.outstanding)}
       </p>
       <p className="mt-0.5 text-xs text-ink-3">
-        {borrowed ? 'Saldo devedor' : 'Ainda a receber'} de {formatCurrency(Number(loan.principal))}
+        {borrowed ? 'Saldo devedor' : 'Ainda a receber'} · de{' '}
+        {formatCurrency(Number(loan.principal))} contratados
       </p>
 
       <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-elevated">

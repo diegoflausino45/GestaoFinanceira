@@ -29,10 +29,17 @@ export interface StatementSummary {
   cycle: StatementCycle
   /** Lançamentos do cartão dentro da janela, do mais recente para o mais antigo. */
   entries: Transaction[]
-  /** Compras menos pagamentos e estornos do período. */
+  /** Compras do período — o que esta fatura cobra. */
   total: number
-  /** Já venceu e não foi paga? */
-  status: 'open' | 'settled' | 'due' | 'overdue'
+  /**
+   * Pagamentos e estornos lançados dentro da janela, somados à parte. Abater
+   * do total daria um número enganoso: o pagamento que cai em 04/08 quita a
+   * fatura de JULHO, e descontá-lo faria a fatura de agosto parecer menor do
+   * que as compras que ela de fato cobra.
+   */
+  credits: number
+  /** Só o que a data garante. Se foi paga ou não, o saldo do cartão é que diz. */
+  status: 'open' | 'closed'
 }
 
 /** Dia do mês existente: dia 31 em fevereiro vira o dia 28 (ou 29). */
@@ -161,20 +168,16 @@ export function summarizeStatement(
     .filter((row) => row.occurred_on >= cycle.start && row.occurred_on <= cycle.end)
     .sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : a.occurred_on > b.occurred_on ? -1 : 0))
 
-  // Compras somam, pagamentos e estornos abatem — como num extrato de verdade.
-  const total = entries.reduce(
-    (sum, row) => sum + (row.type === 'expense' ? 1 : -1) * Number(row.amount),
-    0
-  )
+  const sum = (type: Transaction['type']) =>
+    entries
+      .filter((row) => row.type === type)
+      .reduce((running, row) => running + Number(row.amount), 0)
 
-  const paid = total <= 0
-  const status: StatementSummary['status'] = paid
-    ? 'settled'
-    : today <= cycle.end
-      ? 'open'
-      : today <= cycle.dueOn
-        ? 'due'
-        : 'overdue'
-
-  return { cycle, entries, total, status }
+  return {
+    cycle,
+    entries,
+    total: sum('expense'),
+    credits: sum('income'),
+    status: today <= cycle.end ? 'open' : 'closed',
+  }
 }
