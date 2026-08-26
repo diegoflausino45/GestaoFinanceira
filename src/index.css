@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Semantic tokens. Light values live on :root; only the values change under
+   [data-theme="dark"], so every utility below stays theme-agnostic. */
+:root {
+  --c-canvas: #f7f7f5;
+  --c-surface: #ffffff;
+  --c-elevated: #f2f2ef;
+  --c-line: #e4e4de;
+  --c-line-strong: #cfcfc7;
+
+  --c-ink: #0b0b0b;
+  --c-ink-2: #52514e;
+  --c-ink-3: #767570;
+
+  --c-brand: #2a78d6;
+  --c-brand-ink: #1f66c0;
+  --c-brand-soft: #eaf2fd;
+  /* Filled surfaces that carry white text; light enough to read as brand,
+     dark enough for white to clear AA (5.39:1) on both themes. */
+  --c-brand-solid: #256abf;
+
+  /* Chart marks — validated pair (CVD ΔE 9.2, see supabase/../README) */
+  --c-income: #1baf7a;
+  --c-expense: #eb6834;
+  /* Text steps of the same hues, at AA contrast */
+  --c-income-ink: #00694a;
+  --c-expense-ink: #a63c12;
+
+  --c-good: #0ca30c;
+  --c-warn: #fab219;
+  --c-crit: #d03b3b;
+
+  --c-grid: #e9e9e3;
+  --c-axis: #c3c2b7;
+
+  --shadow-card: 0 1px 2px rgb(11 11 11 / 0.04), 0 1px 3px rgb(11 11 11 / 0.06);
+  --shadow-pop: 0 4px 12px rgb(11 11 11 / 0.08), 0 12px 32px rgb(11 11 11 / 0.12);
+}
+
+[data-theme="dark"] {
+  --c-canvas: #0d0d0d;
+  --c-surface: #16161a;
+  --c-elevated: #1f1f24;
+  --c-line: #2c2c30;
+  --c-line-strong: #3d3d43;
+
+  --c-ink: #ffffff;
+  --c-ink-2: #c3c2b7;
+  --c-ink-3: #8f8e88;
+
+  --c-brand: #3987e5;
+  --c-brand-ink: #7fb2f0;
+  --c-brand-soft: #16273d;
+  --c-brand-solid: #256abf;
+
+  --c-income: #199e70;
+  --c-expense: #d95926;
+  --c-income-ink: #4ecfa0;
+  --c-expense-ink: #ff9a6c;
+
+  --c-good: #0ca30c;
+  --c-warn: #fab219;
+  --c-crit: #e06666;
+
+  --c-grid: #232327;
+  --c-axis: #383835;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 4px 12px rgb(0 0 0 / 0.5), 0 12px 32px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-elevated: var(--c-elevated);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+
+  --color-brand: var(--c-brand);
+  --color-brand-ink: var(--c-brand-ink);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-brand-solid: var(--c-brand-solid);
+
+  --color-income: var(--c-income);
+  --color-expense: var(--c-expense);
+  --color-income-ink: var(--c-income-ink);
+  --color-expense-ink: var(--c-expense-ink);
+
+  --color-good: var(--c-good);
+  --color-warn: var(--c-warn);
+  --color-crit: var(--c-crit);
+
+  --color-grid: var(--c-grid);
+  --color-axis: var(--c-axis);
+
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+}
+
+html {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--c-canvas);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Columns of figures must align; standalone hero numbers keep proportional figures. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--c-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
