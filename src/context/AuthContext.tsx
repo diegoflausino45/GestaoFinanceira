@@ -31,14 +31,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => listener.subscription.unsubscribe()
   }, [])
 
+  // O supabase-js devolve falha de rede dentro do próprio retorno, mas um fetch
+  // abortado ainda estoura — e uma rejeição solta deixaria o formulário preso
+  // no estado de carregando. O catch garante que sempre volte uma mensagem.
   async function signIn(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    return { error: error?.message ?? null }
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      return { error: error?.message ?? null }
+    } catch (caught) {
+      return { error: caught instanceof Error ? caught.message : 'Falha inesperada ao entrar.' }
+    }
   }
 
   async function signUp(email: string, password: string) {
-    const { error } = await supabase.auth.signUp({ email, password })
-    return { error: error?.message ?? null }
+    try {
+      const { error } = await supabase.auth.signUp({ email, password })
+      return { error: error?.message ?? null }
+    } catch (caught) {
+      return { error: caught instanceof Error ? caught.message : 'Falha inesperada ao criar a conta.' }
+    }
   }
 
   async function signOut() {

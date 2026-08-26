@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, Pencil, Plus, Receipt, Search, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Download, Pencil, Plus, Receipt, Search, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../context/DataContext'
 import { useToast } from '../context/ToastContext'
@@ -8,7 +8,7 @@ import type { TransactionFilters } from '../hooks/useTransactions'
 import { Button, IconButton } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { SelectInput, TextInput } from '../components/ui/Field'
-import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback'
+import { Badge, EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback'
 import { PageHeader } from '../components/ui/PageHeader'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { TransactionForm } from '../components/TransactionForm'
@@ -45,10 +45,13 @@ export function Transactions() {
   const { transactions, total, loading, error, refresh } = useTransactions(filters, page)
 
   const totals = useMemo(() => {
-    const income = transactions
+    // As duas pernas de uma transferência se anulam; somá-las inflaria os dois
+    // lados sem mudar o saldo. Elas continuam listadas, só não entram na conta.
+    const ledger = transactions.filter((t) => t.transfer_group === null)
+    const income = ledger
       .filter((t) => t.type === 'income')
       .reduce((sum, t) => sum + Number(t.amount), 0)
-    const expense = transactions
+    const expense = ledger
       .filter((t) => t.type === 'expense')
       .reduce((sum, t) => sum + Number(t.amount), 0)
     return { income, expense }
@@ -96,11 +99,12 @@ export function Transactions() {
 
     downloadCsv(
       `transacoes-${filters.start}-a-${filters.end}.csv`,
-      ['Data', 'Tipo', 'Descrição', 'Categoria', 'Conta', 'Valor', 'Observações'],
+      ['Data', 'Tipo', 'Descrição', 'Parcela', 'Categoria', 'Conta', 'Valor', 'Observações'],
       data.map((tx) => [
         formatDate(tx.occurred_on),
-        tx.type === 'income' ? 'Receita' : 'Despesa',
+        tx.transfer_group ? 'Transferência' : tx.type === 'income' ? 'Receita' : 'Despesa',
         tx.description,
+        tx.installment_total ? `${tx.installment_no}/${tx.installment_total}` : '',
         categoryById(tx.category_id)?.name ?? '',
         accountById(tx.account_id)?.name ?? '',
         Number(tx.amount).toFixed(2).replace('.', ','),
@@ -249,24 +253,33 @@ export function Transactions() {
             {transactions.map((tx) => {
               const category = categoryById(tx.category_id)
               const account = accountById(tx.account_id)
-              const Icon = categoryIcon(category?.icon ?? 'tag')
+              const isTransfer = tx.transfer_group !== null
+              const Icon = isTransfer ? ArrowLeftRight : categoryIcon(category?.icon ?? 'tag')
               const isIncome = tx.type === 'income'
               return (
                 <li key={tx.id} className="group flex items-center gap-3 px-4 py-3 sm:px-5">
                   <span
                     className="flex size-9 shrink-0 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${category?.color ?? '#767570'}1f` }}
+                    style={{ backgroundColor: `${isTransfer ? '#767570' : (category?.color ?? '#767570')}1f` }}
                   >
                     <Icon
                       aria-hidden
                       className="size-4"
-                      style={{ color: category?.color ?? '#767570' }}
+                      style={{ color: isTransfer ? '#767570' : (category?.color ?? '#767570') }}
                     />
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-ink">
-                      {tx.description || category?.name || 'Sem descrição'}
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm text-ink">
+                        {tx.description || category?.name || 'Sem descrição'}
+                      </span>
+                      {tx.installment_total && (
+                        <Badge tone="neutral">
+                          {tx.installment_no}/{tx.installment_total}
+                        </Badge>
+                      )}
+                      {isTransfer && <Badge tone="neutral">Transferência</Badge>}
                     </p>
                     <p className="truncate text-xs text-ink-3">
                       {formatDate(tx.occurred_on)}
@@ -277,10 +290,11 @@ export function Transactions() {
 
                   <span
                     className={`tabular shrink-0 text-sm font-medium ${
-                      isIncome ? 'text-income-ink' : 'text-expense-ink'
+                      isTransfer ? 'text-ink-2' : isIncome ? 'text-income-ink' : 'text-expense-ink'
                     }`}
                   >
-                    {isIncome ? '+' : '−'} {formatCurrency(Number(tx.amount))}
+                    {isTransfer ? '' : isIncome ? '+ ' : '− '}
+                    {formatCurrency(Number(tx.amount))}
                   </span>
 
                   <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">

@@ -48,7 +48,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         // Errors interrupt; successes wait their turn.
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4 sm:items-end"
+        // No celular a barra de navegação ocupa a base da tela; o toast sobe
+        // acima dela para não cobrir os ícones.
+        className={cn(
+          'pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 p-4 sm:items-end',
+          'bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0'
+        )}
       >
         {toasts.map(({ id, tone, message }) => {
           const { icon: Icon, className } = TONE_STYLES[tone]

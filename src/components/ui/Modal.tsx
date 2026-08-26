@@ -4,12 +4,22 @@ import { X } from 'lucide-react'
 import { IconButton } from './Button'
 import { cn } from '../../lib/cn'
 
+type Size = 'sm' | 'md' | 'lg'
+
+const SIZES: Record<Size, string> = {
+  sm: 'max-w-sm',
+  md: 'max-w-lg',
+  lg: 'max-w-3xl',
+}
+
 interface ModalProps {
   open: boolean
   onClose: () => void
   title: string
   description?: string
-  size?: 'sm' | 'md'
+  size?: Size
+  /** 'bottom' cola o painel na base da tela — a forma natural no celular. */
+  placement?: 'center' | 'bottom'
   children: ReactNode
 }
 
@@ -17,7 +27,15 @@ interface ModalProps {
  * Built on native <dialog>, which brings the focus trap, the Escape handler and
  * inert-background semantics without reimplementing them.
  */
-export function Modal({ open, onClose, title, description, size = 'md', children }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  size = 'md',
+  placement = 'center',
+  children,
+}: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -28,6 +46,8 @@ export function Modal({ open, onClose, title, description, size = 'md', children
   }, [open])
 
   if (!open) return null
+
+  const bottom = placement === 'bottom'
 
   return (
     <dialog
@@ -42,10 +62,18 @@ export function Modal({ open, onClose, title, description, size = 'md', children
       }}
       aria-labelledby="modal-title"
       className={cn(
-        'w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-0 text-ink',
+        'border border-line bg-surface p-0 text-ink',
         'shadow-[var(--shadow-pop)] backdrop:bg-black/40 backdrop:backdrop-blur-[2px]',
-        'm-auto open:animate-[fade-in_150ms_ease-out]',
-        size === 'sm' ? 'max-w-sm' : 'max-w-lg'
+        bottom
+          ? // O max-width do user agent impediria a folha de ocupar a largura toda.
+            cn(
+              'm-0 mt-auto w-full max-w-none rounded-t-2xl rounded-b-none border-x-0 border-b-0',
+              'open:animate-[slide-up_200ms_ease-out]'
+            )
+          : cn(
+              'm-auto w-[calc(100vw-2rem)] rounded-xl open:animate-[fade-in_150ms_ease-out]',
+              SIZES[size]
+            )
       )}
     >
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
@@ -59,7 +87,17 @@ export function Modal({ open, onClose, title, description, size = 'md', children
           <X className="size-4" />
         </IconButton>
       </header>
-      <div className="px-5 py-4">{children}</div>
+
+      {/* O corpo é quem rola: um cronograma de 48 parcelas não pode empurrar o
+          cabeçalho para fora da tela. */}
+      <div
+        className={cn(
+          'max-h-[70vh] overflow-y-auto px-5 py-4',
+          bottom && 'pb-[calc(1rem+env(safe-area-inset-bottom))]'
+        )}
+      >
+        {children}
+      </div>
     </dialog>
   )
 }

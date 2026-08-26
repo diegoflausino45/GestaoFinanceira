@@ -94,14 +94,19 @@ export function useDashboard(
 
   return useMemo(() => {
     const { start, end } = monthRange(month)
-    const inMonth = rows.filter((t) => t.occurred_on >= start && t.occurred_on <= end)
+
+    // Transferências apenas movem dinheiro entre contas — pagar a fatura do
+    // cartão é o caso típico. Contá-las como despesa dobraria o gasto que já
+    // foi registrado na compra, então ficam de fora de tudo daqui para baixo.
+    const ledger = rows.filter((t) => t.transfer_group === null)
+    const inMonth = ledger.filter((t) => t.occurred_on >= start && t.occurred_on <= end)
 
     const income = sum(inMonth.filter((t) => t.type === 'income'))
     const expense = sum(inMonth.filter((t) => t.type === 'expense'))
     const balance = income - expense
 
     const previous = monthRange(addMonths(startOfMonth(month), -1))
-    const previousRows = rows.filter(
+    const previousRows = ledger.filter(
       (t) => t.occurred_on >= previous.start && t.occurred_on <= previous.end
     )
     const previousBalance =
@@ -112,7 +117,7 @@ export function useDashboard(
     for (let offset = TREND_MONTHS - 1; offset >= 0; offset--) {
       const point = addMonths(startOfMonth(month), -offset)
       const range = monthRange(point)
-      const slice = rows.filter((t) => t.occurred_on >= range.start && t.occurred_on <= range.end)
+      const slice = ledger.filter((t) => t.occurred_on >= range.start && t.occurred_on <= range.end)
       trend.push({
         key: range.start,
         label: formatMonthShort(point),

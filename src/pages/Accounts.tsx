@@ -1,36 +1,18 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
 import { Pencil, Plus, Trash2, Wallet } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../context/DataContext'
 import { useToast } from '../context/ToastContext'
 import { Button, IconButton } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
-import { Field, SelectInput, TextInput } from '../components/ui/Field'
-import { CurrencyInput } from '../components/ui/CurrencyInput'
-import { ColorPicker } from '../components/ui/Pickers'
 import { EmptyState, ErrorNotice, Skeleton } from '../components/ui/Feedback'
-import { Modal, ModalFooter } from '../components/ui/Modal'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { PageHeader } from '../components/ui/PageHeader'
-import { DEFAULT_CATEGORY_COLOR } from '../lib/palette'
-import { ACCOUNT_KINDS, ACCOUNT_KIND_KEYS } from '../lib/icons'
+import { AccountForm } from '../components/AccountForm'
+import { ACCOUNT_KINDS } from '../lib/icons'
 import { formatCurrency } from '../lib/format'
-import type { Account, AccountKind } from '../types/database'
-
-interface FormState {
-  name: string
-  kind: AccountKind
-  openingBalance: number | null
-  color: string
-}
-
-const EMPTY: FormState = {
-  name: '',
-  kind: 'checking',
-  openingBalance: null,
-  color: DEFAULT_CATEGORY_COLOR,
-}
+import { cn } from '../lib/cn'
+import type { Account } from '../types/database'
 
 export function Accounts() {
   const { accounts, loading, error, refresh } = useData()
@@ -39,9 +21,6 @@ export function Accounts() {
   const [balances, setBalances] = useState<Record<string, number>>({})
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Account | null>(null)
-  const [form, setForm] = useState<FormState>(EMPTY)
-  const [saving, setSaving] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Account | null>(null)
 
   // Current balance = opening balance ± every transaction booked to the account.
@@ -70,60 +49,11 @@ export function Accounts() {
     }
   }, [accounts])
 
-  useEffect(() => {
-    if (!formOpen) return
-    setFormError(null)
-    setForm(
-      editing
-        ? {
-            name: editing.name,
-            kind: editing.kind,
-            openingBalance: Number(editing.opening_balance),
-            color: editing.color,
-          }
-        : EMPTY
-    )
-  }, [formOpen, editing])
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    const name = form.name.trim()
-    if (!name) {
-      setFormError('Informe um nome.')
-      return
-    }
-
-    setSaving(true)
-    setFormError(null)
-
-    const payload = {
-      name,
-      kind: form.kind,
-      opening_balance: form.openingBalance ?? 0,
-      color: form.color,
-      archived: false,
-    }
-    const { error } = editing
-      ? await supabase.from('accounts').update(payload).eq('id', editing.id)
-      : await supabase.from('accounts').insert(payload)
-
-    setSaving(false)
-
-    if (error) {
-      setFormError(error.message)
-      return
-    }
-
-    toast(editing ? 'Conta atualizada.' : 'Conta criada.')
-    setFormOpen(false)
-    refresh()
-  }
-
   async function handleDelete() {
     if (!pendingDelete) return
-    const { error } = await supabase.from('accounts').delete().eq('id', pendingDelete.id)
-    if (error) {
-      toast(error.message, 'error')
+    const { error: failure } = await supabase.from('accounts').delete().eq('id', pendingDelete.id)
+    if (failure) {
+      toast(failure.message, 'error')
     } else {
       toast('Conta excluída.')
       refresh()
@@ -141,7 +71,9 @@ export function Accounts() {
       <PageHeader
         title="Contas"
         description={
-          accounts.length > 0 ? `Patrimônio total: ${formatCurrency(totalBalance)}` : 'Onde seu dinheiro fica.'
+          accounts.length > 0
+            ? `Patrimônio total: ${formatCurrency(totalBalance)}`
+            : 'Onde seu dinheiro fica.'
         }
       >
         <Button
@@ -191,6 +123,9 @@ export function Accounts() {
           {accounts.map((account) => {
             const { label, icon: Icon } = ACCOUNT_KINDS[account.kind]
             const balance = Number(account.opening_balance) + (balances[account.id] ?? 0)
+            const isCard = account.kind === 'credit_card'
+            const limit = Number(account.credit_limit)
+
             return (
               <li
                 key={account.id}
@@ -204,7 +139,9 @@ export function Accounts() {
                     <Icon aria-hidden className="size-5" style={{ color: account.color }} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-ink">{account.name}</span>
+                    <span className="block truncate text-sm font-medium text-ink">
+                      {account.name}
+                    </span>
                     <span className="block text-xs text-ink-3">{label}</span>
                   </span>
                   <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
@@ -222,85 +159,48 @@ export function Accounts() {
                     </IconButton>
                   </span>
                 </div>
+
                 <p
-                  className={`text-xl font-semibold tracking-tight ${
+                  className={cn(
+                    'tabular text-xl font-semibold tracking-tight',
                     balance < 0 ? 'text-expense-ink' : 'text-ink'
-                  }`}
+                  )}
                 >
                   {formatCurrency(balance)}
                 </p>
-                <p className="mt-0.5 text-xs text-ink-3">
-                  Saldo inicial {formatCurrency(Number(account.opening_balance))}
-                </p>
+
+                {/* Num cartão o saldo é dívida; o que interessa é o quanto sobra do limite. */}
+                {isCard && limit > 0 ? (
+                  <p className="mt-0.5 text-xs text-ink-3">
+                    <span className="tabular">
+                      {formatCurrency(Math.max(limit + Math.min(balance, 0), 0))}
+                    </span>{' '}
+                    disponíveis de <span className="tabular">{formatCurrency(limit)}</span>
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-xs text-ink-3">
+                    {isCard ? 'Dívida inicial' : 'Saldo inicial'}{' '}
+                    <span className="tabular">
+                      {formatCurrency(
+                        isCard
+                          ? -Number(account.opening_balance)
+                          : Number(account.opening_balance)
+                      )}
+                    </span>
+                  </p>
+                )}
               </li>
             )
           })}
         </ul>
       )}
 
-      <Modal
+      <AccountForm
         open={formOpen}
+        editing={editing}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Editar conta' : 'Nova conta'}
-      >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          {formError && <ErrorNotice message={formError} />}
-
-          <Field label="Nome">
-            {(id) => (
-              <TextInput
-                id={id}
-                value={form.name}
-                maxLength={60}
-                autoFocus
-                placeholder="Ex.: Nubank"
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            )}
-          </Field>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Tipo">
-              {(id) => (
-                <SelectInput
-                  id={id}
-                  value={form.kind}
-                  onChange={(e) => setForm({ ...form, kind: e.target.value as AccountKind })}
-                >
-                  {ACCOUNT_KIND_KEYS.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {ACCOUNT_KINDS[kind].label}
-                    </option>
-                  ))}
-                </SelectInput>
-              )}
-            </Field>
-            <Field label="Saldo inicial" hint="Quanto havia antes do primeiro lançamento.">
-              {(id) => (
-                <CurrencyInput
-                  id={id}
-                  value={form.openingBalance}
-                  onChange={(openingBalance) => setForm({ ...form, openingBalance })}
-                />
-              )}
-            </Field>
-          </div>
-
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-ink-2">Cor</p>
-            <ColorPicker value={form.color} onChange={(color) => setForm({ ...form, color })} />
-          </div>
-
-          <ModalFooter>
-            <Button type="button" variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>
-              Cancelar
-            </Button>
-            <Button type="submit" loading={saving}>
-              {editing ? 'Salvar' : 'Criar'}
-            </Button>
-          </ModalFooter>
-        </form>
-      </Modal>
+        onSaved={refresh}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}

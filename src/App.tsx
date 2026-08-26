@@ -18,6 +18,8 @@ const Transactions = lazy(() =>
 const Recurring = lazy(() => import('./pages/Recurring').then((m) => ({ default: m.Recurring })))
 const Budgets = lazy(() => import('./pages/Budgets').then((m) => ({ default: m.Budgets })))
 const Accounts = lazy(() => import('./pages/Accounts').then((m) => ({ default: m.Accounts })))
+const Cards = lazy(() => import('./pages/Cards').then((m) => ({ default: m.Cards })))
+const Loans = lazy(() => import('./pages/Loans').then((m) => ({ default: m.Loans })))
 const Categories = lazy(() => import('./pages/Categories').then((m) => ({ default: m.Categories })))
 
 function RouteFallback() {
@@ -83,6 +85,22 @@ export default function App() {
                   element={
                     <Suspense fallback={<RouteFallback />}>
                       <Accounts />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/cartoes"
+                  element={
+                    <Suspense fallback={<RouteFallback />}>
+                      <Cards />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/emprestimos"
+                  element={
+                    <Suspense fallback={<RouteFallback />}>
+                      <Loans />
                     </Suspense>
                   }
                 />

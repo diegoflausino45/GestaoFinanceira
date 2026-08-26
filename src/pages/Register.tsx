@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { MailCheck } from 'lucide-react'
+import { Mail, MailCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { AuthLayout } from './AuthLayout'
 import { Button } from '../components/ui/Button'
-import { Field, TextInput } from '../components/ui/Field'
+import { Field, PasswordInput, TextInput } from '../components/ui/Field'
 import { ErrorNotice } from '../components/ui/Feedback'
+import { authErrorMessage } from '../lib/authErrors'
 
 const MIN_PASSWORD = 8
 
@@ -38,9 +39,7 @@ export function Register() {
     setLoading(false)
 
     if (error) {
-      setError(
-        error === 'User already registered' ? 'Já existe uma conta com esse email.' : error
-      )
+      setError(authErrorMessage(error))
       return
     }
 
@@ -81,8 +80,10 @@ export function Register() {
             <TextInput
               id={id}
               type="email"
+              icon={Mail}
               required
               autoComplete="email"
+              placeholder="voce@email.com"
               autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -92,9 +93,8 @@ export function Register() {
 
         <Field label="Senha" hint={`Mínimo de ${MIN_PASSWORD} caracteres.`}>
           {(id) => (
-            <TextInput
+            <PasswordInput
               id={id}
-              type="password"
               required
               minLength={MIN_PASSWORD}
               autoComplete="new-password"
@@ -106,9 +106,8 @@ export function Register() {
 
         <Field label="Confirmar senha">
           {(id) => (
-            <TextInput
+            <PasswordInput
               id={id}
-              type="password"
               required
               autoComplete="new-password"
               value={confirm}
