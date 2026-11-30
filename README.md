@@ -1,6 +1,10 @@
 # Gestão Financeira
 
-Controle de finanças pessoais: receitas, despesas, contas, categorias e orçamentos mensais, com dashboard de evolução.
+Controle de finanças pessoais: receitas, despesas, contas, cartões, empréstimos, categorias e orçamentos mensais, com dashboard de evolução.
+
+**[Ver aplicação ao vivo →](https://gestao-financeira-two-kappa.vercel.app)**
+
+Crie uma conta para explorar — categorias padrão são semeadas automaticamente no primeiro acesso.
 
 ## Stack
 
